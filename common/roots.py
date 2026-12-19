@@ -48,3 +48,20 @@ def safe_folder(user_path: str, allowed: list[Path]) -> Path:
     if not path.is_dir():
         raise ToolError(f"Not a folder: {user_path}")
     return path
+
+
+def safe_file(user_path: str, allowed: list[Path]) -> Path:
+    """The real file for user_path, if it is inside an allowed root."""
+    if not user_path or "\x00" in user_path:
+        raise ToolError("Invalid path.")
+    path = Path(user_path.strip().strip('"')).expanduser()
+    safe_folder(str(path.parent), allowed)
+    try:
+        path = path.resolve()  # a link inside an allowed folder may point outside it
+    except (OSError, RuntimeError):
+        raise ToolError("Invalid path.") from None
+    if not any(inside(path, root) for root in allowed):
+        raise ToolError(f"Access denied: '{user_path}' is outside the allowed folders.")
+    if not path.is_file():
+        raise ToolError(f"Not a file: {user_path}")
+    return path

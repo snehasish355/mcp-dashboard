@@ -1,0 +1,7 @@
+{
+  "allowed_roots": ["C:\\Projects"],
+  "private_words": ["Your Full Name", "YourSurname", "+91 00000 00000"],
+  "allowed_emails": [],
+  "allow": [],
+  "max_file_mb": 5
+}

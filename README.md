@@ -8,6 +8,10 @@ and how many your local models saved.
 | [ollama-local](servers/ollama_local/README.md) | Lets Claude use your local Ollama models to summarize files, answer questions about them, explain logs, draft commit messages and search a folder |
 | [test-runner](servers/test_runner/README.md) | Runs Java, Kotlin, Android, Python and JavaScript/TypeScript tests and gives Claude only the failures |
 | [notion-lock](servers/notion_lock/README.md) | Locks and unlocks Notion pages when you ask |
+| [git-guard](servers/git_guard/README.md) | Stops a push that would publish your email, name or a secret |
+| [docker](servers/docker/README.md) | Shows containers and only the errors from their logs |
+| [dev-servers](servers/dev_servers/README.md) | Shows what is using which port, and starts or stops your apps |
+| [doc-reader](servers/doc_reader/README.md) | Reads PDFs, Word files and images on your PC |
 
 Built for Windows 11 and PowerShell.
 
@@ -172,6 +176,18 @@ The `notion-lock` server (Notion is not contacted):
 
 ```powershell
 .\.venv\Scripts\python tests\test_notion_lock.py
+```
+
+The `git-guard` server (needs only Git):
+
+```powershell
+.\.venv\Scripts\python tests\test_git_guard.py
+```
+
+The `docker`, `dev-servers` and `doc-reader` servers (no Docker or Ollama needed):
+
+```powershell
+.\.venv\Scripts\python tests\test_extra_servers.py
 ```
 
 The `ollama-local` server (Ollama must be running, a few minutes):
