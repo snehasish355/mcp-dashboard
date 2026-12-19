@@ -1,0 +1,219 @@
+"""Tests for the shared library and the dashboard. They need no Ollama and touch no real data.
+
+Run from the project folder:  .venv\\Scripts\\python tests\\test_dashboard.py
+"""
+
+import atexit
+import json
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+# Point everything at a throw-away folder before the modules read their settings.
+TMP = Path(tempfile.mkdtemp(prefix="mcp-dashboard-test-"))
+atexit.register(shutil.rmtree, TMP, ignore_errors=True)
+os.environ["MCP_DASHBOARD_DATA"] = str(TMP / "data")
+os.environ["CLAUDE_PROJECTS_DIR"] = str(TMP / "transcripts")
+os.environ["MCP_DASHBOARD_AUTOSTART"] = "0"
+
+(TMP / "transcripts" / "demo").mkdir(parents=True)
+REPLY = {"type": "assistant", "timestamp": "2026-12-01T10:00:00Z", "message": {
+    "id": "msg_1", "model": "claude-sonnet-5-5", "content": [],
+    "usage": {"input_tokens": 1000, "output_tokens": 500,
+              "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}}
+(TMP / "transcripts" / "demo" / "s.jsonl").write_text(
+    json.dumps(REPLY) + "\n" + json.dumps(REPLY) + "\n", encoding="utf-8")  # same reply twice
+
+from common import pause, paths, usage  # noqa: E402
+from common.tools import ToolError, make_tool  # noqa: E402
+from dashboard import app, mcp_admin, page, ui  # noqa: E402
+from dashboard.claude_usage import cost  # noqa: E402
+from dashboard.local_usage import local_rows  # noqa: E402
+from dashboard.tabs import TABS  # noqa: E402
+
+FAKE_SERVERS = [{"name": "ollama-local", "where": "Claude Code", "copies": 1, "connections": [
+    {"app": "Claude Code in VS Code", "folder": "C:\\demo", "chat": "<b>chat</b>", "since": "10:00", "pid": 7}],
+                 "ours": True, "kind": "program", "state": "running"}]
+FAKE_ENGINE = {"running": True, "version": "1.0", "loaded": []}
+
+
+class SharedLibrary(unittest.TestCase):
+    def setUp(self):
+        paths.usage_db().unlink(missing_ok=True)
+
+    def test_usage_is_recorded_with_server_and_model(self):
+        usage.start()
+        usage.add_tokens("model-a", 100, 10)
+        usage.add_source(500_000)  # capped
+        usage.save("demo", "ask_file", 50)
+        row = usage.read_all()[-1]
+        self.assertEqual((row["server"], row["tool"], row["model"]), ("demo", "ask_file", "model-a"))
+        self.assertEqual(row["source_chars"], usage.MAX_SOURCE_CHARS)
+
+    def test_old_usage_file_still_reads(self):
+        con = sqlite3.connect(paths.usage_db())
+        con.execute("CREATE TABLE usage(ts REAL, tool TEXT, prompt_tokens INTEGER, output_tokens INTEGER, "
+                    "source_chars INTEGER, returned_chars INTEGER)")
+        con.execute("INSERT INTO usage VALUES (1797600000, 'ask_file', 100, 10, 4000, 200)")
+        con.commit()
+        con.close()
+        day, server, tool, model, *_ , saved = local_rows()[0]
+        self.assertEqual((server, tool, model, saved), ("-", "ask_file", "-", 950))
+
+    def test_tool_decorator(self):
+        tool = make_tool("demo-tools", mock.Mock())
+
+        @tool
+        def works(x: str) -> str:
+            usage.add_tokens("m", 1, 1)
+            return "done " + x
+
+        @tool
+        def fails() -> str:
+            raise ToolError("Nice message.")
+
+        self.assertEqual(works("a"), "done a")
+        self.assertEqual(fails(), "Nice message.")
+        pause.set_paused("demo-tools", True)
+        try:
+            self.assertIn("paused", works("a"))
+        finally:
+            pause.set_paused("demo-tools", False)
+        self.assertEqual([r["tool"] for r in usage.read_all()], ["works", "fails"])
+
+
+class Dashboard(unittest.TestCase):
+    def setUp(self):
+        patches = [mock.patch.object(mcp_admin, "server_status", return_value=FAKE_SERVERS),
+                   mock.patch.object(mcp_admin, "ollama_status", return_value=FAKE_ENGINE)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_every_tab_renders_for_every_range(self):
+        for period in ("today", "7", "all"):
+            for tab in TABS:
+                html = page.render(period, tab.key)
+                self.assertIn(f"data-tab='{tab.key}' class=on aria-current=page>", html)
+
+    def test_connections_show_who_and_where(self):
+        html = page.render("all", "mcp")
+        self.assertIn("Claude Code in VS Code", html)
+        self.assertIn("&lt;b&gt;chat&lt;/b&gt;", html)  # a chat name is text, never HTML
+
+    def test_connection_app_is_named(self):
+        processes = [{"ProcessId": 1, "ParentProcessId": 0, "Name": "Code.exe"},
+                     {"ProcessId": 2, "ParentProcessId": 1, "Name": "claude.exe"},
+                     {"ProcessId": 3, "ParentProcessId": 2, "Name": "python.exe"}]
+        with mock.patch.object(mcp_admin, "_load", return_value={"cwd": "C:\\demo"}):
+            found = mcp_admin.connections(processes[2:], processes)[0]
+        self.assertEqual((found["app"], found["folder"]), ("Claude Code in VS Code", "C:\\demo"))
+
+    def test_theme_menu_offers_every_color_set(self):
+        html = page.render("all", "daily")
+        for key, *_ in page.PALETTES:
+            self.assertIn(f"data-color='{key}'", html)
+            if key != "claude":
+                self.assertIn(f'[data-palette="{key}"]', page.STYLE)
+
+    def test_duplicate_reply_lines_count_once(self):
+        self.assertIn("<td>1,500</td>", page.render("all", "daily"))
+
+    def test_prices(self):
+        self.assertAlmostEqual(cost("claude-sonnet-5-5", REPLY["message"]["usage"]), 0.007)
+
+    def test_our_servers_are_recognised(self):
+        ours = {"command": "python", "args": [str(ROOT / "servers" / "ollama_local" / "server.py")], "url": ""}
+        other = {"command": "npx", "args": ["some-package"], "url": ""}
+        self.assertTrue(mcp_admin.is_ours(ours))
+        self.assertFalse(mcp_admin.is_ours(other))
+
+
+class Server(unittest.TestCase):
+    """The ollama-local server's own logic, with the model calls faked."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "servers" / "ollama_local"))
+        import numpy
+        import server
+        cls.server, cls.numpy = server, numpy
+
+    def setUp(self):
+        self.folder = TMP / "project"
+        self.folder.mkdir(exist_ok=True)
+        fake = lambda texts: self.numpy.ones((len(texts), 4), self.numpy.float32)
+        for p in (mock.patch.object(self.server, "ALLOWED_ROOTS", [self.folder.resolve()]),
+                  mock.patch.object(self.server, "DB_PATH", TMP / "index.db"),
+                  mock.patch.object(self.server, "embed", fake)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_indexing_one_type_keeps_the_others(self):
+        (self.folder / "a.py").write_text("print(1)", encoding="utf-8")
+        (self.folder / "b.md").write_text("notes", encoding="utf-8")
+        self.server.index_folder(str(self.folder), [".py"])
+        self.assertIn("Removed (deleted on disk): 0", self.server.index_folder(str(self.folder), [".md"]))
+        (self.folder / "a.py").unlink()
+        self.assertIn("Removed (deleted on disk): 1", self.server.index_folder(str(self.folder), [".md"]))
+
+
+class WebServer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = app.Server(("127.0.0.1", 0), app.Handler)
+        cls.base = f"http://localhost:{cls.server.server_address[1]}"
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def post(self, token, origin=None):
+        data = urllib.parse.urlencode({"token": token, "action": "pause", "name": "x", "range": "all"}).encode()
+        request = urllib.request.Request(self.base + "/action", data, {"Origin": origin} if origin else {})
+        with mock.patch.object(mcp_admin, "act", return_value="Acted.") as act, \
+             mock.patch.object(mcp_admin, "server_status", return_value=FAKE_SERVERS), \
+             mock.patch.object(mcp_admin, "ollama_status", return_value=FAKE_ENGINE):
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    body = response.read().decode()
+            except urllib.error.HTTPError as exc:
+                exc.close()
+                return exc.code, act.called
+        return body, act.called
+
+    def test_page_loads(self):
+        with urllib.request.urlopen(self.base + "/?tab=about", timeout=30) as r:
+            self.assertEqual(r.status, 200)
+
+    def test_button_works_with_the_page_token(self):
+        body, acted = self.post(ui.FORM_TOKEN)
+        self.assertTrue(acted)
+        self.assertIn("Acted.", body)
+
+    def test_wrong_token_is_refused(self):
+        body, acted = self.post("wrong")
+        self.assertFalse(acted)
+        self.assertIn("out of date", body)
+
+    def test_other_websites_are_refused(self):
+        status, acted = self.post(ui.FORM_TOKEN, origin="http://evil.example")
+        self.assertEqual((status, acted), (403, False))
+
+
+if __name__ == "__main__":
+    unittest.main()

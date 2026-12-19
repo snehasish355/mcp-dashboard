@@ -1,0 +1,25 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Created while the tools run: logs, databases, the pause flag.
+# They can hold your file paths and copies of your file text, so never upload them.
+data/
+*.log
+*.db
+*.db-shm
+*.db-wal
+paused
+
+# Your own settings (copy config.example.json to config.json)
+config.json
+.env
+
+# Editors and Windows
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

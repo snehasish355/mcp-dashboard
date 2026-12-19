@@ -1,0 +1,194 @@
+# mcp-dashboard
+
+Local MCP servers for Claude, plus a dashboard that shows how many Claude tokens you used
+and how many your local models saved.
+
+| Server | What it does |
+|---|---|
+| [ollama-local](servers/ollama_local/README.md) | Lets Claude use your local Ollama models to summarize files, answer questions about them, explain logs, draft commit messages and search a folder |
+
+Built for Windows 11 and PowerShell.
+
+## What is in this project
+
+| Folder | What it holds |
+|---|---|
+| `servers\` | One folder per MCP server |
+| `dashboard\` | The token dashboard web page (one file per tab in `dashboard\tabs\`) |
+| `common\` | Code the servers share: pause, usage counting, starting the dashboard |
+| `tests\` | Automatic tests |
+| `docs\` | Guides, and an example `CLAUDE.md` |
+| `data\` | Created when you run it: usage numbers, search index, logs. **Never uploaded to Git.** |
+
+## Where and how to run the commands
+
+There are two places to type things:
+
+- **PowerShell**: for the commands in the grey `powershell` boxes.
+- **The Claude chat box**: for plain-English requests such as "Use ask_local to ...".
+  These do not work in PowerShell.
+
+To open PowerShell, do **one** of these:
+
+- In VS Code, press ``Ctrl+` `` (the key above Tab) to open the terminal.
+- In Windows, press the Start key, type `PowerShell`, and press Enter.
+
+Then paste one line at a time, press Enter, and wait until the prompt comes back.
+
+| What you want to do | Where | Which folder | Command |
+|---|---|---|---|
+| Install (first time only) | PowerShell | `mcp-dashboard` | see [Setup](#setup) |
+| Check Ollama and its models | PowerShell | any | `ollama list` |
+| Connect to Claude Code (once) | PowerShell | any | see [Register with Claude Code](#register-with-claude-code) |
+| Check the connection | PowerShell | any | `claude mcp list` |
+| Open the dashboard | PowerShell | `mcp-dashboard` | `.\.venv\Scripts\python -m dashboard` |
+| Run the automatic tests | PowerShell | `mcp-dashboard` | see [Tests](#tests) |
+| Use the tools | Claude chat | any | "Use ask_local to explain ..." |
+
+The examples use `C:\Projects\mcp-dashboard` as the project folder. Use your own. To go there:
+
+```powershell
+cd C:\Projects\mcp-dashboard
+```
+
+You do not need to start a server yourself. Claude starts it when it needs it.
+
+## Setup
+
+You need [Python](https://www.python.org/downloads/) 3.10 or newer, and
+[Ollama](https://ollama.com/) installed and running.
+
+```powershell
+git clone https://github.com/snehasish355/mcp-dashboard.git C:\Projects\mcp-dashboard
+cd C:\Projects\mcp-dashboard
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+ollama pull qwen2.5-coder:3b
+ollama pull nomic-embed-text
+```
+
+You do not need to "activate" the venv, because every command calls its Python directly.
+
+Then choose which folders `ollama-local` may read. Nothing can be read until you do. The
+commands below use `ALLOWED_ROOTS=C:\Projects`; change it to your own folders, separated by
+`;`. Other ways are in the [ollama-local README](servers/ollama_local/README.md#choose-which-folders-may-be-read).
+
+## Register with Claude Code
+
+```powershell
+claude mcp add ollama-local --scope user --env "ALLOWED_ROOTS=C:\Projects" -- C:\Projects\mcp-dashboard\.venv\Scripts\python.exe C:\Projects\mcp-dashboard\servers\ollama_local\server.py
+```
+
+Check it with `claude mcp list`, then start a new Claude Code session.
+To remove it: `claude mcp remove ollama-local --scope user`.
+
+## Register with Claude Desktop
+
+Open **Settings > Developer > Edit Config**. This opens `claude_desktop_config.json`.
+Add the entry below. If the file already has `mcpServers`, add only the `ollama-local`
+entry inside it.
+
+```json
+{
+  "mcpServers": {
+    "ollama-local": {
+      "command": "C:\\Projects\\mcp-dashboard\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\Projects\\mcp-dashboard\\servers\\ollama_local\\server.py"],
+      "env": {
+        "ALLOWED_ROOTS": "C:\\Projects"
+      }
+    }
+  }
+}
+```
+
+In JSON, every `\` must be written `\\`. Quit Claude Desktop completely (from the system
+tray) and open it again.
+
+## Token dashboard
+
+```powershell
+cd C:\Projects\mcp-dashboard
+.\.venv\Scripts\python -m dashboard
+```
+
+Then open <http://localhost:8765> in your browser. Press `Ctrl+C` in PowerShell to stop it.
+
+**It also starts by itself.** When Claude Desktop or Claude Code (VS Code, IntelliJ) starts
+the `ollama-local` server, the server starts the dashboard in the background and opens your
+browser, unless it is already running. To close it, use **Close this dashboard** on the
+**MCP servers** tab.
+
+| Tab | What it shows |
+|---|---|
+| Daily | A bar for each day: Claude tokens and local tokens |
+| Models | Usage for each Claude model and each local model |
+| Savings | What a cheaper Claude model, or more use of the local model, could have saved |
+| Local tools | Calls to each local tool, with its server and model |
+| MCP servers | Each MCP server and its status. Pause or resume this project's servers, stop running servers, start or stop Ollama |
+| About | How the numbers are worked out, and their limits |
+
+There is no Start button for a server, because Claude starts it itself when it needs it.
+
+Each open connection shows the app that made it, when, and its process number; Claude Code
+connections also show the project folder and chat name. The button at the top right chooses
+light or dark and one of five color themes.
+
+Claude tokens come from Claude Code's own records in `%USERPROFILE%\.claude\projects`.
+Claude Desktop and claude.ai chats are not included. The dashboard can be opened only from
+this PC.
+
+### Dashboard settings
+
+All are optional Windows environment variables. Restart Claude after changing one.
+
+| Variable | Default | What it changes |
+|---|---|---|
+| `MCP_DASHBOARD_AUTOSTART` | `1` | Set to `0` so servers do not start the dashboard |
+| `DASHBOARD_PORT` | `8765` | The port of the web page |
+| `MCP_DASHBOARD_DATA` | `data` in the project | Where usage numbers, indexes and logs are kept |
+| `CLAUDE_PROJECTS_DIR` | `%USERPROFILE%\.claude\projects` | Where Claude Code's records are read from |
+
+## Tests
+
+From the project folder. The dashboard and shared code (no Ollama needed, about 15 seconds):
+
+```powershell
+.\.venv\Scripts\python tests\test_dashboard.py
+```
+
+It should end with `OK`.
+
+The `ollama-local` server (Ollama must be running, a few minutes):
+
+```powershell
+.\.venv\Scripts\python tests\smoke_ollama_local.py
+```
+
+The [ollama-local README](servers/ollama_local/README.md#test) lists what each step should show.
+Both tests use a temporary data folder, so your real numbers are not changed.
+
+## Add a new MCP server
+
+See [docs/adding-a-server.md](docs/adding-a-server.md). A new server that uses the shared code
+shows up on the dashboard by itself, with a working Pause button and its own usage numbers.
+
+## Your data
+
+- Everything the project writes goes in the `data\` folder:
+  - `data\usage.db` holds token counts only, no text;
+  - `data\ollama-local\` holds the search index (which has copies of your file text) and
+    the log.
+- `.gitignore` keeps `data\`, logs, databases, `config.json`, `.env` and `.venv` out of
+  Git, so they are never uploaded.
+- Tool results go back to Claude, which is a cloud service. "Local model" does not mean the
+  text stays on your PC. Do not allow folders that contain passwords or keys.
+
+## Good to know
+
+- `mcp` is pinned below 2.0 because 2.x renamed `FastMCP`.
+- Prices on the Savings tab are list prices per million tokens; check them against your plan.
+
+## License
+
+[MIT](LICENSE)
