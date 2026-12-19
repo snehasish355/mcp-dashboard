@@ -117,7 +117,7 @@ cd C:\Projects\mcp-dashboard
 Then open <http://localhost:8765> in your browser. Press `Ctrl+C` in PowerShell to stop it.
 
 **It also starts by itself.** When Claude Desktop or Claude Code (VS Code, IntelliJ) starts
-the `ollama-local` server, the server starts the dashboard in the background and opens your
+one of these servers, the server starts the dashboard in the background and opens your
 browser, unless it is already running. To close it, use **Close this dashboard** on the
 **MCP servers** tab.
 
@@ -168,6 +168,12 @@ The `test-runner` server (no extra software needed):
 .\.venv\Scripts\python tests\test_test_runner.py
 ```
 
+The `notion-lock` server (Notion is not contacted):
+
+```powershell
+.\.venv\Scripts\python tests\test_notion_lock.py
+```
+
 The `ollama-local` server (Ollama must be running, a few minutes):
 
 ```powershell
@@ -175,7 +181,7 @@ The `ollama-local` server (Ollama must be running, a few minutes):
 ```
 
 The [ollama-local README](servers/ollama_local/README.md#test) lists what each step should show.
-Both tests use a temporary data folder, so your real numbers are not changed.
+The tests use a temporary data folder, so your real numbers are not changed.
 
 ## Add a new MCP server
 
