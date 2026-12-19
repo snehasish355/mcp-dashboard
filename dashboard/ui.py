@@ -24,10 +24,25 @@ STATES = {  # server state -> (label, style)
 }
 
 
-# Small line icons on a 24 x 24 grid: one per tab key, plus the logo and theme button.
+# Small line icons on a 24 x 24 grid: tab keys, the logo, number cards, headings and buttons.
 ICONS = {
     "logo": "M12 3v6M12 15v6M3 12h6M15 12h6M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3",
-    "theme": "M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18",
+    "theme": "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.5S14 16 15.5 16H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z"
+             "M7.5 11h.01M10 7.5h.01M14.5 7.5h.01",
+    "tokens": "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"
+              "M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
+    "cost": "M12 3v18M16.5 7.5C15.5 6 14 5.5 12 5.5c-2.5 0-4 1.2-4 3s1.5 2.7 4 3.2 4.5 1.4 4.5 3.3-1.800 3.5-4.500 3.5c-2 0-3.800-.8-4.800-2.3",
+    "avoided": "M12 3l8 3v6c0 4.5-3.400 7.800-8 9-4.600-1.200-8-4.500-8-9V6zM8.500 12l2.500 2.500 4.500-5",
+    "calendar": "M4 6h16v15H4zM4 10h16M8 3v5M16 3v5",
+    "table": "M4 4h16v16H4zM4 10h16M4 15h16M10 10v10",
+    "engine": "M13 2L4 14h7l-1 8 9-12h-7z",
+    "server": "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01M12 7h5M12 17h5",
+    "pause": "M8 5v14M16 5v14",
+    "resume": "M7 5l12 7-12 7z",
+    "stop": "M6 6h12v12H6z",
+    "close": "M12 3v9M7 6.500a8 8 0 1 0 10 0",
+    "lock": "M6 11h12v10H6zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11",
+    "unlock": "M6 11h12v10H6zM8.500 11V7.500a3.500 3.500 0 0 1 6.800-1.200",
     "daily": "M5 20v-7M12 20V5M19 20v-10",
     "models": "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
     "savings": "M3 7l6 6 4-4 8 8M15 17h6v-6",
@@ -53,9 +68,9 @@ def sparkline(values: list[int]) -> str:
             f"<path class='area' d='M{line}L100 40L0 40Z'/><path d='M{line}'/></svg>")
 
 
-def kpi(title: str, value: str, note: str, kind: str = "", dot: str = "", extra: str = "") -> str:
-    """A large number card."""
-    mark = f"<i class='dot {dot}'></i>" if dot else ""
+def kpi(title: str, value: str, note: str, kind: str = "", symbol: str = "tokens", extra: str = "") -> str:
+    """A large number card, with an icon."""
+    mark = f"<span class='chip'>{icon(symbol)}</span>"
     return (f"<div class='kpi {kind}'><div class='label'>{mark}{html.escape(title)}</div>"
             f"<div class='value'>{html.escape(value)}</div><div class='note'>{html.escape(note)}</div>{extra}</div>")
 
@@ -64,8 +79,9 @@ class Html(str):
     """A table cell that is already safe HTML."""
 
 
-def section(title: str, body: str) -> str:
-    return f"<section>\n<h2>{html.escape(title)}</h2>\n{body}\n</section>\n"
+def section(title: str, body: str, symbol: str = "table") -> str:
+    return (f"<section>\n<h2><span class='chip'>{icon(symbol)}</span>{html.escape(title)}</h2>\n"
+            f"{body}\n</section>\n")
 
 
 def table(headers: list[str], rows: list[list]) -> str:
@@ -124,6 +140,11 @@ def badge(state: str) -> Html:
     return Html(f"<span class='badge {style}'>{label}</span>")
 
 
+# the icon on each action's button
+ACTION_ICONS = {"pause": "pause", "resume": "resume", "stop": "stop", "close": "close", "ollama-stop": "stop",
+                "ollama-start": "resume", "notion-lock-all": "lock", "notion-unlock-all": "unlock"}
+
+
 def button(label: str, action: str, name: str, period: str, style: str = "", ask: str = "") -> str:
     """A button that posts an action to /action. With ask, app.js shows a confirm dialog first."""
     confirm = f' data-ask="{html.escape(ask)}"' if ask else ""
@@ -131,4 +152,5 @@ def button(label: str, action: str, name: str, period: str, style: str = "", ask
     hidden = "".join(f"<input type='hidden' name='{k}' value='{html.escape(v, quote=True)}'>"
                      for k, v in fields.items())
     return (f"<form method='post' action='/action'{confirm}>{hidden}"
-            f"<button class='{style}'>{html.escape(label)}</button></form>")
+            f"<button class='{style}'>{icon(ACTION_ICONS[action]) if action in ACTION_ICONS else ''}"
+            f"{html.escape(label)}</button></form>")

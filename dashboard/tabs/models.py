@@ -41,4 +41,4 @@ def by_model(replies: list) -> str:
 def render(d: PageData) -> str:
     kinds = table(["Kind", "Share", "Tokens"],
                   [[label, share(d.claude_total[f], d.claude_all), d.claude_total[f]] for f, label in CLAUDE_FIELDS])
-    return section("By model", by_model(d.replies)) + section("All models, by kind", kinds)
+    return section("By model", by_model(d.replies), "models") + section("All models, by kind", kinds)

@@ -8,7 +8,7 @@ from common import pause
 
 from .. import mcp_admin, notion_pages
 from ..data import PageData
-from ..ui import STATES, Html, badge, button, section, table
+from ..ui import STATES, Html, badge, button, icon, section, table
 
 
 def who(connections: list[dict]) -> str:
@@ -53,7 +53,8 @@ def servers(period: str) -> str:
                           for k, v in facts)
         buttons = buttons or "<span class='muted'>Nothing to control from here</span>"
         cards += (f"<article class='server {STATES[s['state']][1]}'>"
-                  f"<div class='top'><h3>{html.escape(name)}</h3>{badge(s['state'])}</div>"
+                  f"<div class='top'><h3><span class='chip'>{icon('server')}</span>{html.escape(name)}</h3>"
+                  f"{badge(s['state'])}</div>"
                   f"<dl>{details}</dl>{notion(period) if name == notion_pages.SERVER_NAME else ''}"
                   f"{popup}<div class='actions'>{buttons}</div></article>")
     if not cards:
@@ -109,4 +110,5 @@ def notion(period: str) -> str:
 
 def render(d: PageData) -> str:
     notice = f"<p class='notice'>{html.escape(d.message)}</p>" if d.message else ""
-    return section("Local MCP servers", notice + servers(d.period)) + section("Ollama engine", engine(d.period))
+    return (section("Local MCP servers", notice + servers(d.period), "mcp")
+            + section("Ollama engine", engine(d.period), "engine"))

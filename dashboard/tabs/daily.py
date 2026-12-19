@@ -65,5 +65,5 @@ def render(d: PageData) -> str:
     by_day = [[day.isoformat(), v[0], v[1], v[0] + v[1], v[2]] for day, v in sorted(d.days.items(), reverse=True)]
     if by_day:
         by_day.append(["Total", d.claude_all, d.local_all, d.claude_all + d.local_all, d.avoided])
-    return (section("Tokens per day", chart(d.days, d.period))
+    return (section("Tokens per day", chart(d.days, d.period), "daily")
             + section("By day", table(["Day", "Claude used", "Local used", "Total", "Avoided (est.)"], by_day)))

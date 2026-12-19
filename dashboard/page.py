@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 from .claude_usage import PRICES, cost
 from .data import RANGES, PageData, collect, since, subscribed_on
@@ -19,6 +20,11 @@ SCRIPT = Path(__file__).with_name("app.js").read_text(encoding="utf-8")
 PALETTES = [("claude", "Claude", "#c15f3c"), ("ocean", "Ocean", "#1f6fc4"), ("forest", "Forest", "#2f7d4a"),
             ("plum", "Plum", "#8a4bb8"), ("rose", "Rose", "#c03d68")]
 MODES = [("auto", "Auto"), ("light", "Light"), ("dark", "Dark")]
+# the icon on the browser tab: white bars on a terracotta square
+FAVICON = "data:image/svg+xml," + quote(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' "
+    "fill='#c15f3c'/><path d='M9 23v-7M16 23V8M23 23v-11' stroke='#fff' stroke-width='3.5' "
+    "stroke-linecap='round'/></svg>")
 NO_CARDS = {"mcp", "about"}  # tabs that are not about token numbers
 
 
@@ -32,11 +38,11 @@ def cards(d: PageData) -> str:
         + kpi("Claude tokens used", short(d.claude_all),
               f"{d.claude_all:,} tokens: input, output, cache write and cache read", "hero",
               extra=sparkline(daily))
-        + kpi("Cost at API price", f"${dollars:,.2f}", "Not billed with a Claude subscription", "wide")
+        + kpi("Cost at API price", f"${dollars:,.2f}", "Not billed with a Claude subscription", "wide", "cost")
         + kpi("Local tokens used", short(d.local_all), f"{calls:,} call{'' if calls == 1 else 's'} to local tools",
-              dot="local")
+              "mini", "local")
         + kpi("Claude tokens avoided", short(d.avoided),
-              f"Estimate. Without local tools: {short(d.claude_all + d.avoided)}")
+              f"Estimate. Without local tools: {short(d.claude_all + d.avoided)}", "mini", "avoided")
         + "</div>"
     )
 
@@ -82,6 +88,7 @@ def render(period: str, tab: str = "daily", message: str = "") -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <noscript><meta http-equiv="refresh" content="30; url=/?range={period}&tab={current.key}"></noscript>
 <title>Token dashboard</title>
+<link rel="icon" href="{FAVICON}">
 <script>for (const [key, name] of [["theme", "theme"], ["palette", "palette"]]) {{
   const saved = localStorage.getItem(key); if (saved) document.documentElement.dataset[name] = saved; }}</script>
 <style>
@@ -91,7 +98,7 @@ def render(period: str, tab: str = "daily", message: str = "") -> str:
 <nav class="tabs" aria-label="Data">{tabs}</nav></aside>
 <main>
 <header><div><p class="eyebrow">Token dashboard</p><h1>{current.label}</h1></div>
-<div class="controls"><nav class="ranges" aria-label="Time range">{ranges}</nav>
+<div class="controls"><nav class="ranges" aria-label="Time range">{icon('calendar')}{ranges}</nav>
 <button type="button" class="round" popovertarget="theme-menu" aria-label="Choose a theme"
  title="Theme">{icon('theme')}</button></div></header>
 {'' if current.key in NO_CARDS else cards(d)}

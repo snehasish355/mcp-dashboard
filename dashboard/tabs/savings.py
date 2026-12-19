@@ -74,4 +74,4 @@ def savings(d: PageData) -> str:
 
 
 def render(d: PageData) -> str:
-    return section("What you could save", savings(d))
+    return section("What you could save", savings(d), "savings")

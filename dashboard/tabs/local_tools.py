@@ -23,4 +23,4 @@ def render(d: PageData) -> str:
             ["Server", "Tool", "Local model", "Calls", "Tokens in", "Tokens out", "Avoided (est.)"],
             [[*key, *v] for key, v in sorted(d.tools.items())],
         )
-    return section("Local model, by tool", body)
+    return section("Local model, by tool", body, "local")

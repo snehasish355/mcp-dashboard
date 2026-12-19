@@ -23,4 +23,4 @@ ABOUT = [
 
 
 def render(d: PageData) -> str:
-    return section("What these numbers mean", table(["Term", "Meaning"], ABOUT))
+    return section("What these numbers mean", table(["Term", "Meaning"], ABOUT), "about")
