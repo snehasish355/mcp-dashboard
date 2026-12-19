@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import html
-import json
 import secrets
 
 NOTHING = "<p class='muted'>Nothing recorded in this period.</p>"
@@ -126,9 +125,8 @@ def badge(state: str) -> Html:
 
 
 def button(label: str, action: str, name: str, period: str, style: str = "", ask: str = "") -> str:
-    """A button that posts an action to /action. With ask, the browser asks to confirm first."""
-    # as a JSON string, so a quote in the question cannot break the script
-    confirm = f' onsubmit="return confirm({html.escape(json.dumps(ask))})"' if ask else ""
+    """A button that posts an action to /action. With ask, app.js shows a confirm dialog first."""
+    confirm = f' data-ask="{html.escape(ask)}"' if ask else ""
     fields = {"token": FORM_TOKEN, "action": action, "name": name, "range": period}
     hidden = "".join(f"<input type='hidden' name='{k}' value='{html.escape(v, quote=True)}'>"
                      for k, v in fields.items())

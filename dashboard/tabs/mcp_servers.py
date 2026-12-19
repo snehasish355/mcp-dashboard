@@ -23,9 +23,21 @@ def who(connections: list[dict]) -> str:
     return f"<ul class='who' aria-label='Who is connected'>{rows}</ul>" if rows else ""
 
 
+def details_popup(key: str, name: str, connections: list[dict]) -> tuple[str, str]:
+    """A "Show details" button and the popup it opens. The browser handles opening and closing."""
+    if not connections:
+        return "", ""
+    opener = f"<button type='button' class='small' popovertarget='{key}'>Show details</button>"
+    popup = (f"<div id='{key}' class='popup' popover role='dialog' aria-labelledby='{key}-title'>"
+             f"<div class='top'><h2 id='{key}-title'>{html.escape(name)} connections</h2>"
+             f"<button type='button' popovertarget='{key}' popovertargetaction='hide'>Close</button></div>"
+             f"{who(connections)}</div>")
+    return opener, popup
+
+
 def servers(period: str) -> str:
     cards = ""
-    for s in mcp_admin.server_status():
+    for number, s in enumerate(mcp_admin.server_status()):
         name, buttons = s["name"], ""
         if s["ours"]:
             buttons += (button("Resume", "resume", name, period, "go") if s["state"] == "paused"
@@ -36,12 +48,14 @@ def servers(period: str) -> str:
         facts = [("Type", s["kind"].capitalize()), ("Set up in", s["where"])]
         if s["kind"] == "program":
             facts.append(("Open connections", str(s["copies"])))
-        details = "".join(f"<dt>{k}</dt><dd>{html.escape(v)}</dd>" for k, v in facts)
+        opener, popup = details_popup(f"who-{number}", name, s["connections"])
+        details = "".join(f"<dt>{k}</dt><dd>{html.escape(v)}{opener if k == 'Open connections' else ''}</dd>"
+                          for k, v in facts)
         buttons = buttons or "<span class='muted'>Nothing to control from here</span>"
         cards += (f"<article class='server {STATES[s['state']][1]}'>"
                   f"<div class='top'><h3>{html.escape(name)}</h3>{badge(s['state'])}</div>"
                   f"<dl>{details}</dl>{notion(period) if name == notion_pages.SERVER_NAME else ''}"
-                  f"{who(s['connections'])}<div class='actions'>{buttons}</div></article>")
+                  f"{popup}<div class='actions'>{buttons}</div></article>")
     if not cards:
         return "<p class='muted'>No local MCP servers are set up.</p>"
     close = button("Close this dashboard", "close", "", period, "danger",

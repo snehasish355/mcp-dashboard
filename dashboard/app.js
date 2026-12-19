@@ -1,4 +1,4 @@
-// Theme menu, chart tooltip, and a refresh that keeps your place. No outside libraries.
+// Theme menu, confirm dialog, chart tooltip, and a refresh that keeps your place. No outside libraries.
 (() => {
   const root = document.documentElement;
   const tip = document.createElement("div");
@@ -31,6 +31,36 @@
   });
   mark();
 
+  // confirm dialog for buttons with data-ask; outside .shell, like the theme menu
+  const dialog = document.createElement("dialog");
+  dialog.className = "confirm";
+  dialog.setAttribute("aria-labelledby", "confirm-title");
+  dialog.innerHTML = "<h2 id='confirm-title'></h2><p></p><form method='dialog' class='actions end'>" +
+    "<button value='' autofocus>Cancel</button><button value='yes'></button></form>";
+  document.body.append(dialog);
+  let asking = null;
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!form.dataset.ask) return;
+    event.preventDefault();
+    asking = form;
+    const source = form.querySelector("button");
+    const yes = dialog.querySelector("button[value=yes]");
+    dialog.querySelector("h2").textContent = source.textContent;
+    dialog.querySelector("p").textContent = form.dataset.ask;
+    yes.textContent = source.textContent;
+    yes.className = source.className === "danger" ? "danger-filled" : source.className;
+    dialog.returnValue = "";
+    dialog.showModal();
+  });
+  // a click on the dimmed page cancels
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener("close", () => {
+    // submit() does not raise the submit event, so the dialog does not open again
+    if (dialog.returnValue === "yes") asking.submit();
+    asking = null;
+  });
+
   const show = (column) => {
     tip.textContent = column.dataset.tip;
     tip.hidden = false;
@@ -54,7 +84,9 @@
 
   setTimeout(() => document.body.classList.remove("intro"), 900);
   setInterval(async () => {
-    if (document.hidden || document.activeElement?.closest("form")) return;
+    // an open popup inside .shell would be replaced, and so closed
+    if (document.hidden || dialog.open || document.querySelector(".shell :popover-open") ||
+        document.activeElement?.closest("form")) return;
     try {
       const reply = await fetch(location.href, { cache: "no-store" });
       if (!reply.ok) return;

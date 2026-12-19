@@ -164,6 +164,19 @@ class Dashboard(unittest.TestCase):
             found = mcp_admin.connections(processes[2:], processes)[0]
         self.assertEqual((found["app"], found["folder"]), ("Claude Code in VS Code", "C:\\demo"))
 
+    def test_connections_are_hidden_until_asked_for(self):
+        card = mcp_servers.servers("all")
+        self.assertIn(">Show details</button>", card)
+        self.assertIn("class='popup' popover", card)
+        before_popup = card.split("class='popup'")[0]
+        self.assertNotIn("Claude Code in VS Code", before_popup)
+
+    def test_questions_use_our_dialog_not_the_browsers(self):
+        html = ui.button("Stop", "stop", "x", "all", "danger", 'Stop "x" <now>?')
+        self.assertIn('data-ask="Stop &quot;x&quot; &lt;now&gt;?"', html)
+        self.assertNotIn("onsubmit", html)
+        self.assertNotIn("confirm(", page.render("all", "mcp"))
+
     def test_theme_menu_offers_every_color_set(self):
         html = page.render("all", "daily")
         for key, *_ in page.PALETTES:
