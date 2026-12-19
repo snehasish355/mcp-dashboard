@@ -6,6 +6,8 @@ and how many your local models saved.
 | Server | What it does |
 |---|---|
 | [ollama-local](servers/ollama_local/README.md) | Lets Claude use your local Ollama models to summarize files, answer questions about them, explain logs, draft commit messages and search a folder |
+| [test-runner](servers/test_runner/README.md) | Runs Java, Kotlin, Android, Python and JavaScript/TypeScript tests and gives Claude only the failures |
+| [notion-lock](servers/notion_lock/README.md) | Locks and unlocks Notion pages when you ask |
 
 Built for Windows 11 and PowerShell.
 
@@ -158,6 +160,12 @@ From the project folder. The dashboard and shared code (no Ollama needed, about 
 ```
 
 It should end with `OK`.
+
+The `test-runner` server (no extra software needed):
+
+```powershell
+.\.venv\Scripts\python tests\test_test_runner.py
+```
 
 The `ollama-local` server (Ollama must be running, a few minutes):
 
