@@ -40,7 +40,8 @@ def servers(period: str) -> str:
         buttons = buttons or "<span class='muted'>Nothing to control from here</span>"
         cards += (f"<article class='server {STATES[s['state']][1]}'>"
                   f"<div class='top'><h3>{html.escape(name)}</h3>{badge(s['state'])}</div>"
-                  f"<dl>{details}</dl>{who(s['connections'])}<div class='actions'>{buttons}</div></article>")
+                  f"<dl>{details}</dl>{notion(period) if name == notion_pages.SERVER_NAME else ''}"
+                  f"{who(s['connections'])}<div class='actions'>{buttons}</div></article>")
     if not cards:
         return "<p class='muted'>No local MCP servers are set up.</p>"
     close = button("Close this dashboard", "close", "", period, "danger",
@@ -69,7 +70,7 @@ def engine(period: str) -> str:
 def notion(period: str) -> str:
     """One button for all pages: Lock all while any page is unlocked, else Unlock all."""
     if pause.is_paused(notion_pages.SERVER_NAME):
-        return "<p class='muted'>notion-lock is paused. Press Resume above to use this.</p>"
+        return "<p class='muted'>notion-lock is paused. Press Resume to use Lock all.</p>"
     s = notion_pages.status()
     if s["job"]:
         progress = f"{s['done']} of {s['todo']} pages" if s["todo"] else "finding pages"
@@ -94,4 +95,4 @@ def notion(period: str) -> str:
 
 def render(d: PageData) -> str:
     notice = f"<p class='notice'>{html.escape(d.message)}</p>" if d.message else ""
-    return section("Local MCP servers", notice + servers(d.period)) + section("Notion pages", notion(d.period)) + section("Ollama engine", engine(d.period))
+    return section("Local MCP servers", notice + servers(d.period)) + section("Ollama engine", engine(d.period))

@@ -74,6 +74,13 @@ class NotionButton(unittest.TestCase):
         self.assertIn(">Unlock all</button>", html)
         self.assertNotIn(">Lock all</button>", html)
 
+    def test_button_is_inside_the_notion_lock_card(self):
+        card = {"name": "notion-lock", "where": "Claude Code", "copies": 0, "connections": [],
+                "ours": True, "kind": "program", "state": "waiting"}
+        with mock.patch.object(mcp_admin, "server_status", return_value=[card]):
+            html = mcp_servers.servers("all")
+        self.assertIn(">Lock all</button>", html.split("<article")[1].split("</article>")[0])
+
     def test_only_pages_that_need_it_are_changed(self):
         server = notion_pages._server()
         with mock.patch.object(notion_pages, "search_pages", return_value=[("a", True), ("b", False)]), \

@@ -19,7 +19,7 @@ Start a new session after updating the server so the new tool shows up.
 
 ## Dashboard button
 
-The dashboard's **MCP servers** tab has one button for every page shared with your
+The **notion-lock** card on the dashboard's **MCP servers** tab has one button for every page shared with your
 integration: **Lock all** while any page is unlocked, **Unlock all** once all are locked.
 It asks before changing anything and shows progress.
 
