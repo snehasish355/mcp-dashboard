@@ -20,6 +20,8 @@ from urllib.parse import urlparse
 from common import pause
 from common.paths import REPO_ROOT
 
+from . import notion_pages
+
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -233,6 +235,8 @@ def act(action: str, name: str = "") -> str:
         stopped = [_kill("/IM", image) for image in ("ollama app.exe", "ollama.exe")]
         _kill("/IM", "llama-server.exe")
         return "Ollama stopped." if any(stopped) else "Ollama was not running."
+    if action in ("notion-lock-all", "notion-unlock-all"):
+        return notion_pages.start(action == "notion-lock-all")
     if action in ("pause", "resume"):
         server = configured_servers().get(name)
         if not server or not is_ours(server):

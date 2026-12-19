@@ -38,15 +38,51 @@ REPLY = {"type": "assistant", "timestamp": "2026-12-01T10:00:00Z", "message": {
 
 from common import pause, paths, usage  # noqa: E402
 from common.tools import ToolError, make_tool  # noqa: E402
-from dashboard import app, mcp_admin, page, ui  # noqa: E402
+from dashboard import app, mcp_admin, notion_pages, page, ui  # noqa: E402
 from dashboard.claude_usage import cost  # noqa: E402
 from dashboard.local_usage import local_rows  # noqa: E402
-from dashboard.tabs import TABS  # noqa: E402
+from dashboard.tabs import TABS, mcp_servers  # noqa: E402
 
 FAKE_SERVERS = [{"name": "ollama-local", "where": "Claude Code", "copies": 1, "connections": [
     {"app": "Claude Code in VS Code", "folder": "C:\\demo", "chat": "<b>chat</b>", "since": "10:00", "pid": 7}],
                  "ours": True, "kind": "program", "state": "running"}]
 FAKE_ENGINE = {"running": True, "version": "1.0", "loaded": []}
+
+
+# never ask the real Notion, whichever test renders the MCP servers tab
+FAKE_PAGES = [("a", True), ("b", False)]
+notion_pages.search_pages = lambda: list(FAKE_PAGES)
+
+
+class NotionButton(unittest.TestCase):
+    def setUp(self):
+        notion_pages._state.update(total=None, unlocked=0, checked=0.0, error="",
+                                   job="", done=0, todo=0, result="")
+
+    def render(self, pages):
+        with mock.patch.object(notion_pages, "search_pages", return_value=pages):
+            return mcp_servers.notion("all")
+
+    def test_one_unlocked_page_offers_lock_all(self):
+        html = self.render([("a", True), ("b", False)])
+        self.assertIn(">Lock all</button>", html)
+        self.assertNotIn(">Unlock all</button>", html)
+        self.assertIn("1 of 2 pages are locked", html)
+
+    def test_all_locked_offers_unlock_all(self):
+        html = self.render([("a", True), ("b", True)])
+        self.assertIn(">Unlock all</button>", html)
+        self.assertNotIn(">Lock all</button>", html)
+
+    def test_only_pages_that_need_it_are_changed(self):
+        server = notion_pages._server()
+        with mock.patch.object(notion_pages, "search_pages", return_value=[("a", True), ("b", False)]), \
+                mock.patch.object(server, "set_lock") as set_lock:
+            notion_pages._state.update(job="Locking")
+            notion_pages._run(True)
+        set_lock.assert_called_once_with("b", True)
+        self.assertEqual(notion_pages._state["result"], "Locked 1 of 1 pages.")
+        self.assertEqual((notion_pages._state["unlocked"], notion_pages._state["job"]), (0, ""))
 
 
 class SharedLibrary(unittest.TestCase):

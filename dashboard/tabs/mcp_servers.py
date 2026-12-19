@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import html
 
-from .. import mcp_admin
+from common import pause
+
+from .. import mcp_admin, notion_pages
 from ..data import PageData
 from ..ui import STATES, Html, badge, button, section, table
 
@@ -64,6 +66,32 @@ def engine(period: str) -> str:
     ]])
 
 
+def notion(period: str) -> str:
+    """One button for all pages: Lock all while any page is unlocked, else Unlock all."""
+    if pause.is_paused(notion_pages.SERVER_NAME):
+        return "<p class='muted'>notion-lock is paused. Press Resume above to use this.</p>"
+    s = notion_pages.status()
+    if s["job"]:
+        progress = f"{s['done']} of {s['todo']} pages" if s["todo"] else "finding pages"
+        return f"<p class='notice'>{s['job']}: {progress}. This page updates every 30 seconds.</p>"
+    lines = f"<p class='notice'>{html.escape(s['result'])}</p>" if s["result"] else ""
+    if s["error"]:
+        return lines + f"<p class='muted'>{html.escape(s['error'])}</p>"
+    if s["total"] is None:
+        return lines + "<p class='muted'>Checking Notion. This page updates in a moment.</p>"
+    if not s["total"]:
+        return lines + "<p class='muted'>No pages are shared with your Notion integration.</p>"
+    total, unlocked = s["total"], s["unlocked"]
+    if unlocked:
+        control = button("Lock all", "notion-lock-all", "", period, "go",
+                         f"Lock {unlocked} unlocked Notion pages?")
+    else:
+        control = button("Unlock all", "notion-unlock-all", "", period, "danger",
+                         f"Unlock all {total} Notion pages? They can then be edited by accident.")
+    return (f"{lines}<p>{total - unlocked} of {total} pages are locked.</p>"
+            f"<div class='actions'>{control}</div>")
+
+
 def render(d: PageData) -> str:
     notice = f"<p class='notice'>{html.escape(d.message)}</p>" if d.message else ""
-    return section("Local MCP servers", notice + servers(d.period)) + section("Ollama engine", engine(d.period))
+    return section("Local MCP servers", notice + servers(d.period)) + section("Notion pages", notion(d.period)) + section("Ollama engine", engine(d.period))

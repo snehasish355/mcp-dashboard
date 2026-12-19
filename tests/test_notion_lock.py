@@ -63,6 +63,42 @@ class NotionLock(unittest.TestCase):
         with mock.patch.object(server, "token", return_value=""):
             self.assertIn("NOTION_TOKEN is not set", server.lock_page(ID))
 
+    def test_tree_locks_subpages_and_database_entries(self):
+        child, nested, row, toggle, db, source = (c * 32 for c in "abcdef")
+        locked = {ID: True, child: False, nested: False, row: False}
+
+        def fake(method, url, **kwargs):
+            kind, key, *rest = url[len(server.BASE):].split("/")
+            if kind == "pages":
+                if method == "PATCH":
+                    locked[key] = True
+                return reply(200, {"is_locked": locked[key]})
+            if kind == "databases":
+                return reply(200, {"data_sources": [{"id": source}]})
+            if kind == "data_sources":
+                return reply(200, {"results": [{"object": "page", "id": row}], "has_more": False})
+            if key == ID and not kwargs["params"].get("start_cursor"):
+                return reply(200, {"results": [{"type": "child_page", "id": child}],
+                                   "has_more": True, "next_cursor": "next"})
+            items = {ID: [{"type": "toggle", "id": toggle, "has_children": True},
+                          {"type": "child_database", "id": db}],
+                     toggle: [{"type": "child_page", "id": nested}]}.get(key, [])
+            return reply(200, {"results": items, "has_more": False})
+
+        with mock.patch.object(server.requests, "request", side_effect=fake):
+            out = server.lock_page_tree(ID)
+        self.assertEqual(out, "Checked 4 pages: locked 3, 1 were already locked.")
+        self.assertTrue(all(locked.values()))
+
+    def test_slow_down_replies_are_retried(self):
+        busy = reply(429, {})
+        busy.headers = {"Retry-After": "2"}
+        with mock.patch.object(server.requests, "request",
+                               side_effect=[busy, reply(200, {"is_locked": True})]), \
+                mock.patch.object(server.time, "sleep") as sleep:
+            self.assertEqual(server.lock_page(ID), "The page is now locked.")
+        sleep.assert_called_once_with(2.0)
+
 
 if __name__ == "__main__":
     unittest.main()
