@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import calendar
+import json
+import os
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from .claude_usage import CLAUDE_FIELDS, read_claude
 from .local_usage import local_rows
 
-RANGES = {"today": "Today", "7": "Last 7 days", "all": "All time"}
+RANGES = {"today": "Today", "7": "Last 7 days", "30": "Last 30 days", "renewal": "Since renewal",
+          "all": "All time"}
+CLAUDE_CONFIG = Path.home() / ".claude.json"  # Claude Code notes there when the subscription began
 
 
 @dataclass
@@ -32,8 +38,38 @@ class PageData:
         return self.period != "today"
 
 
+def subscribed_on() -> date | None:
+    """The CLAUDE_SUBSCRIPTION_DATE variable (YYYY-MM-DD), else the date Claude Code recorded."""
+    try:
+        text = os.environ.get("CLAUDE_SUBSCRIPTION_DATE", "").strip()
+        if text:
+            return date.fromisoformat(text)
+        account = json.loads(CLAUDE_CONFIG.read_text(encoding="utf-8-sig"))["oauthAccount"]
+        return datetime.fromisoformat(account["subscriptionCreatedAt"].replace("Z", "+00:00")).astimezone().date()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def last_renewal(began: date, today: date) -> date:
+    """The latest monthly renewal up to today. A day such as the 31st moves to a short month's end."""
+    def in_month(year: int, month: int) -> date:
+        return date(year, month, min(began.day, calendar.monthrange(year, month)[1]))
+
+    this_month = in_month(today.year, today.month)
+    if this_month > today:
+        before = today.replace(day=1) - timedelta(days=1)
+        this_month = in_month(before.year, before.month)
+    return max(this_month, began)
+
+
 def since(period: str) -> date:
-    return {"today": date.today(), "7": date.today() - timedelta(days=6)}.get(period, date.min)
+    """The first day a range covers."""
+    today = date.today()
+    if period == "renewal":
+        began = subscribed_on()
+        return last_renewal(began, today) if began else date.min
+    days = {"today": 1, "7": 7, "30": 30}.get(period)
+    return today - timedelta(days=days - 1) if days else date.min
 
 
 def collect(period: str, message: str = "") -> PageData:

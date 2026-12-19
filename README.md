@@ -148,6 +148,7 @@ All are optional Windows environment variables. Restart Claude after changing on
 |---|---|---|
 | `MCP_DASHBOARD_AUTOSTART` | `1` | Set to `0` so servers do not start the dashboard |
 | `DASHBOARD_PORT` | `8765` | The port of the web page |
+| `CLAUDE_SUBSCRIPTION_DATE` | recorded by Claude Code | The day your subscription began (`YYYY-MM-DD`), for the **Since renewal** range |
 | `MCP_DASHBOARD_DATA` | `data` in the project | Where usage numbers, indexes and logs are kept |
 | `CLAUDE_PROJECTS_DIR` | `%USERPROFILE%\.claude\projects` | Where Claude Code's records are read from |
 

@@ -177,6 +177,22 @@ class Dashboard(unittest.TestCase):
         self.assertNotIn("onsubmit", html)
         self.assertNotIn("confirm(", page.render("all", "mcp"))
 
+    def test_renewal_is_the_latest_monthly_day(self):
+        from datetime import date
+        from dashboard.data import last_renewal
+        began = date(2026, 1, 31)
+        for today, expected in ((date(2026, 12, 19), date(2026, 11, 30)), (date(2026, 12, 31), date(2026, 12, 31)),
+                                (date(2027, 1, 5), date(2026, 12, 31)), (date(2026, 1, 31), began)):
+            self.assertEqual(last_renewal(began, today), expected, today)
+
+    def test_new_ranges_are_offered(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_SUBSCRIPTION_DATE": "2026-07-06"}):
+            html = page.render("renewal", "daily")
+            self.assertIn("range=30&", html)
+            self.assertIn("class='on'>Since 6 ", html)
+        with mock.patch.dict(os.environ, {"CLAUDE_SUBSCRIPTION_DATE": "not a date"}):
+            self.assertNotIn("range=renewal", page.render("renewal", "daily"))
+
     def test_theme_menu_offers_every_color_set(self):
         html = page.render("all", "daily")
         for key, *_ in page.PALETTES:

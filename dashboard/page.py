@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .claude_usage import PRICES, cost
-from .data import RANGES, PageData, collect
+from .data import RANGES, PageData, collect, since, subscribed_on
 from .tabs import BY_KEY, TABS
 from .tabs.daily import calendar
 from .ui import icon, kpi, short, sparkline
@@ -50,15 +50,27 @@ def theme_menu() -> str:
             f"<h2>Color</h2><div class='swatches'>{colors}</div></div>")
 
 
+def range_labels() -> dict[str, str]:
+    """RANGES as shown: "Since renewal" names its day, and is left out if no date is known."""
+    labels = dict(RANGES)
+    if subscribed_on():
+        first = since("renewal")
+        labels["renewal"] = f"Since {first.day} {first:%b}"
+    else:
+        del labels["renewal"]
+    return labels
+
+
 def render(period: str, tab: str = "daily", message: str = "") -> str:
-    if period not in RANGES:
+    labels = range_labels()
+    if period not in labels:
         period = "all"
     current = BY_KEY.get(tab, TABS[0])
     d = collect(period, message)
 
     ranges = "".join(
         f"<a href='/?range={key}&tab={current.key}' class='{'on' if key == period else ''}'>{label}</a>"
-        for key, label in RANGES.items()
+        for key, label in labels.items()
     )
     tabs = "".join(
         f"<a href='/?range={period}&tab={t.key}' data-tab='{t.key}'"

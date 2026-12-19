@@ -14,6 +14,10 @@ ABOUT = [
     ["Cost", "What the tokens would cost at API list prices. With a Claude subscription you are not billed this."],
     ["What is counted", "Claude Code on this PC only, not Claude Desktop chats or claude.ai. Local calls made "
                         "from Desktop are counted."],
+    ["Since renewal", "From the latest monthly renewal of your subscription, worked out from the date Claude "
+                      "Code recorded. If it is wrong, set CLAUDE_SUBSCRIPTION_DATE to YYYY-MM-DD."],
+    ["Older days", "Claude Code deletes its records after 30 days unless its cleanupPeriodDays setting says "
+                   "otherwise, so All time reaches only as far as the records kept."],
     ["Local history", "Local calls are counted only since this dashboard was added."],
 ]
 
