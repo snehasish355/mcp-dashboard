@@ -8,7 +8,7 @@ from ..claude_usage import BIG_OUTPUT_CHARS, CHARS_PER_TOKEN, LOCAL_REPLY_CHARS,
 from ..data import PageData
 from ..ui import NOTHING, bar, section, short, table, tile
 
-CHEAPER = [("claude-sonnet-5-5", "Sonnet 5.5"), ("claude-haiku-5-5", "Haiku 5.5")]
+CHEAPER = [("claude-sonnet-5-6", "Sonnet 5.6"), ("claude-haiku-5-5", "Haiku 5.5")]
 
 
 def savings(d: PageData) -> str:

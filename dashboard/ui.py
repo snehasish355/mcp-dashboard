@@ -93,14 +93,15 @@ def table(headers: list[str], rows: list[list]) -> str:
     body = ""
     for row in rows:
         cells = ""
-        for v in row:
+        for header, v in zip(headers, row):
             if isinstance(v, int):
                 cells += f"<td>{v:,}</td>"
             elif isinstance(v, Html):
                 left = "badge" in v or "actions" in v
                 cells += f"<td{' class=text' if left else ''}>{v}</td>"
             else:
-                right = str(v).startswith("$") or v == "-"
+                # a lone "-" lines up with its column, words on the left and numbers on the right
+                right = str(v).startswith("$") or (v == "-" and header not in LEFT_HEADERS)
                 cells += f"<td{'' if right else ' class=text'}>{html.escape(str(v))}</td>"
         body += f"<tr>{cells}</tr>"
     return f"<div class='scroll'><table><tr>{head}</tr>{body}</table></div>"

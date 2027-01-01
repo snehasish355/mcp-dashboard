@@ -6,7 +6,16 @@ import math
 from datetime import date, timedelta
 
 from ..data import PageData, since
-from ..ui import NOTHING, section, short, table
+from ..ui import NOTHING, section, table
+
+
+def compact(n: int) -> str:
+    """At most four characters, so a number fits over a narrow bar: 139M, 9.4M, 517k."""
+    for size, unit in ((1_000_000_000, "B"), (1_000_000, "M"), (1_000, "k")):
+        if n >= size * 0.9995:
+            value = n / size
+            return f"{value:.1f}".removesuffix(".0") + unit if value < 9.95 else f"{value:.0f}{unit}"
+    return str(n)
 
 
 def calendar(days: dict, period: str) -> list:
@@ -31,7 +40,6 @@ def chart(days: dict, period: str = "all") -> str:
     if not biggest:
         return NOTHING
     top = nice(biggest)
-    used = [day for day, v in recent if v[0] + v[1]]
     bars = ""
     for i, (day, (claude, local, _)) in enumerate(recent):
         total = claude + local
@@ -42,10 +50,10 @@ def chart(days: dict, period: str = "all") -> str:
             if value:
                 # at least 3px, so a small local share stays visible
                 segments += f"<div class='seg {kind}' style='height:max(3px,{value / top * 100:.2f}%)'></div>"
-        # only the biggest and the latest day carry a number; the rest are in the tooltip and table
+        # every bar carries its number, rounded; exact ones are in the tooltip and table
         label = ""
-        if total and (total == biggest or day == used[-1]):
-            label = f"<span class='total' style='bottom:calc({total / top * 100:.2f}% + 6px)'>{short(total)}</span>"
+        if total:
+            label = f"<span class='total' style='bottom:calc({total / top * 100:.2f}% + 6px)'>{compact(total)}</span>"
         month = f"<br>{day:%b}" if i == 0 or day.day == 1 else ""
         bars += (
             f"<div class='col' tabindex='0' data-tip='{tip}' aria-label='{tip}'>"
@@ -54,7 +62,7 @@ def chart(days: dict, period: str = "all") -> str:
     return (
         "<div class='legend'><span><i class='dot claude'></i>Claude</span>"
         "<span><i class='dot local'></i>Local model</span></div>"
-        f"<div class='plot'><div class='axis'><span>{short(top)}</span><span>{short(top // 2)}</span>"
+        f"<div class='plot'><div class='axis'><span>{compact(top)}</span><span>{compact(top // 2)}</span>"
         f"<span>0</span></div><div class='scroll newest'><div class='chart'>{bars}</div></div></div>"
         "<p class='muted'>Point at a bar for exact numbers. Local use is often far smaller than "
         "Claude's, so its slice is drawn at least 3 pixels tall.</p>"

@@ -22,12 +22,18 @@ CLAUDE_FIELDS = [
 # API list prices in US$ per million tokens: (input, output, cache read). Checked Dec 2026.
 # Cache writes cost 1.25x input (5 minute cache) or 2x input (1 hour cache).
 PRICES = {
+    "claude-fable-5-2": (8.00, 40.00, 0.20),
+    "claude-opus-5-6": (4.00, 20.00, 0.20),
     "claude-opus-5-5": (4.00, 20.00, 0.20),
+    "claude-sonnet-5-6": (2.00, 10.00, 0.10),
     "claude-sonnet-5-5": (2.00, 10.00, 0.10),
     "claude-haiku-5-5": (0.10, 0.50, 0.01),  # cache read assumed to be a tenth of input
 }
 MODEL_NAMES = {
+    "claude-fable-5-2": "Fable 5.2",
+    "claude-opus-5-6": "Opus 5.6",
     "claude-opus-5-5": "Opus 5.5",
+    "claude-sonnet-5-6": "Sonnet 5.6",
     "claude-sonnet-5-5": "Sonnet 5.5",
     "claude-haiku-5-5": "Haiku 5.5",
 }

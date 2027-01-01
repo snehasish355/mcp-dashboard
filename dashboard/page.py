@@ -33,12 +33,16 @@ def cards(d: PageData) -> str:
     priced = [(m, u) for _, m, u in d.replies if m in PRICES]
     dollars = sum(cost(m, u) for m, u in priced)
     calls = len(d.local)
+    # say so when a model has no price, or the total looks complete while it is not
+    unpriced = sorted({m for _, m, _ in d.replies if m not in PRICES})
+    cost_note = (f"Leaves out {', '.join(unpriced)}: no price set" if unpriced
+                 else "Not billed with a Claude subscription")
     return (
         "<div class='bento'>"
         + kpi("Claude tokens used", short(d.claude_all),
               f"{d.claude_all:,} tokens: input, output, cache write and cache read", "hero",
               extra=sparkline(daily))
-        + kpi("Cost at API price", f"${dollars:,.2f}", "Not billed with a Claude subscription", "wide", "cost")
+        + kpi("Cost at API price", f"${dollars:,.2f}", cost_note, "wide", "cost")
         + kpi("Local tokens used", short(d.local_all), f"{calls:,} call{'' if calls == 1 else 's'} to local tools",
               "mini", "local")
         + kpi("Claude tokens avoided", short(d.avoided),

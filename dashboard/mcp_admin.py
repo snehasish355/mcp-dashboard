@@ -22,7 +22,7 @@ from common.paths import REPO_ROOT
 
 from . import notion_pages
 
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -165,13 +165,13 @@ def connections(running: list[dict], processes: list[dict]) -> list[dict]:
     return found
 
 
-def _port_open(url: str) -> bool | None:
+def _port_open(url: str, wait: float = 1) -> bool | None:
     """True/False for a server on this PC, None for a remote address."""
     parts = urlparse(url)
     if parts.hostname not in ("localhost", "127.0.0.1", "::1"):
         return None
     try:
-        with socket.create_connection((parts.hostname, parts.port or 80), timeout=1):
+        with socket.create_connection((parts.hostname, parts.port or 80), timeout=wait):
             return True
     except OSError:
         return False
@@ -199,13 +199,17 @@ def server_status() -> list[dict]:
 
 
 def ollama_status() -> dict:
+    off = {"running": False, "version": "", "loaded": []}
+    # Windows takes seconds to refuse a connection, so do not wait for it on every page view
+    if _port_open(OLLAMA_URL, wait=0.3) is False:
+        return off
     try:
         with urllib.request.urlopen(f"{OLLAMA_URL}/api/version", timeout=2) as r:
             version = json.load(r).get("version", "?")
         with urllib.request.urlopen(f"{OLLAMA_URL}/api/ps", timeout=2) as r:
             loaded = [m.get("name", "?") for m in json.load(r).get("models", [])]
     except (OSError, ValueError):
-        return {"running": False, "version": "", "loaded": []}
+        return off
     return {"running": True, "version": version, "loaded": loaded}
 
 

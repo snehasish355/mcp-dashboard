@@ -218,7 +218,10 @@ shows up on the dashboard by itself, with a working Pause button and its own usa
 ## Good to know
 
 - `mcp` is pinned below 2.0 because 2.x renamed `FastMCP`.
-- Prices on the Savings tab are list prices per million tokens; check them against your plan.
+- Costs use list prices per million tokens, so check them against your plan.
+- A new Claude model needs a line in `PRICES` and `MODEL_NAMES` in
+  [dashboard/claude_usage.py](dashboard/claude_usage.py). Until then the cost card names it as
+  left out.
 
 ## License
 
