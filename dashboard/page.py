@@ -11,7 +11,7 @@ from .claude_usage import cost
 from .data import RANGES, PageData, collect, since, subscribed_on
 from .model_prices import PRICES
 from .tabs import BY_KEY, TABS
-from .tabs.daily import calendar
+from .tabs.daily import daily_bars, hourly
 from .ui import icon, kpi, short, sparkline
 
 STYLE = Path(__file__).with_name("style.css").read_text(encoding="utf-8")
@@ -31,7 +31,9 @@ NO_CARDS = {"mcp", "about"}  # tabs that are not about token numbers
 
 
 def cards(d: PageData) -> str:
-    daily = [v[0] for _, v in calendar(d.days, d.period)]
+    # the small trend line: by hour for today, else by day
+    columns = hourly(d.hours, datetime.now()) if d.period == "today" else daily_bars(d.days, d.period)
+    trend = [v[0] for *_, v in columns]
     priced = [(m, u) for _, m, u in d.replies if m in PRICES]
     dollars = sum(cost(m, u) for m, u in priced)
     calls = len(d.local)
@@ -43,7 +45,7 @@ def cards(d: PageData) -> str:
         "<div class='bento'>"
         + kpi("Claude tokens used", short(d.claude_all),
               f"{d.claude_all:,} tokens: input, output, cache write and cache read", "hero",
-              extra=sparkline(daily))
+              extra=sparkline(trend))
         + kpi("Cost at API price", f"${dollars:,.2f}", cost_note, "wide", "cost")
         + kpi("Local tokens used", short(d.local_all), f"{calls:,} call{'' if calls == 1 else 's'} to local tools",
               "mini", "local")

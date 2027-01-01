@@ -45,14 +45,16 @@ def read_transcript(path: Path) -> tuple[dict, dict]:
                 when = datetime.fromisoformat(row["timestamp"].replace("Z", "+00:00"))
             except (ValueError, KeyError, TypeError, AttributeError):
                 continue
-            day = when.astimezone().date()
+            when = when.astimezone()
+            day = when.date()
             blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
             if row.get("type") == "assistant":
                 # "claude-haiku-5-5-20261001" is priced and named as "claude-haiku-5-5"
                 model = re.sub(r"-\d{8}$", "", msg.get("model", ""))
                 if msg.get("usage") and msg.get("id") and not model.startswith("<"):
                     # one reply is written as several lines: keep it once
-                    replies[msg["id"]] = (day, model, msg["usage"])
+                    # the hour rides along with the usage, for the chart of today
+                    replies[msg["id"]] = (day, model, {**msg["usage"], "hour": when.hour})
                 for b in blocks:
                     if b.get("type") != "tool_use":
                         continue

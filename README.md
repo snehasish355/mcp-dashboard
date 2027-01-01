@@ -127,7 +127,7 @@ browser, unless it is already running. To close it, use **Close this dashboard**
 
 | Tab | What it shows |
 |---|---|
-| Daily | A bar for each day: Claude tokens and local tokens |
+| Daily | A bar for each day: Claude tokens and local tokens. **Today** has a bar for each hour |
 | Models | Usage for each Claude model and each local model |
 | Savings | What a cheaper Claude model, or more use of the local model, could have saved |
 | Local tools | Calls to each local tool, with its server and model |

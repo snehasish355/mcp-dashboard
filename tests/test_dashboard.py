@@ -42,7 +42,7 @@ from common.tools import ToolError, make_tool  # noqa: E402
 from dashboard import app, mcp_admin, model_prices, notion_pages, page, ui  # noqa: E402
 from dashboard.claude_usage import cost  # noqa: E402
 from dashboard.local_usage import local_rows  # noqa: E402
-from dashboard.tabs import TABS, mcp_servers  # noqa: E402
+from dashboard.tabs import TABS, daily, mcp_servers  # noqa: E402
 
 FAKE_SERVERS = [{"name": "ollama-local", "where": "Claude Code", "copies": 1, "connections": [
     {"app": "Claude Code in VS Code", "folder": "C:\\demo", "chat": "<b>chat</b>", "since": "10:00", "pid": 7}],
@@ -113,7 +113,7 @@ class SharedLibrary(unittest.TestCase):
         con.execute("INSERT INTO usage VALUES (1797600000, 'ask_file', 100, 10, 4000, 200)")
         con.commit()
         con.close()
-        day, server, tool, model, *_ , saved = local_rows()[0]
+        day, server, tool, model, *_, saved, _hour = local_rows()[0]
         self.assertEqual((server, tool, model, saved), ("-", "ask_file", "-", 950))
 
     def test_tool_decorator(self):
@@ -203,6 +203,16 @@ class Dashboard(unittest.TestCase):
 
     def test_duplicate_reply_lines_count_once(self):
         self.assertIn("<td>1,500</td>", page.render("all", "daily"))
+
+    def test_today_is_drawn_hour_by_hour(self):
+        from datetime import datetime
+        bars = daily.hourly({9: [1500, 0, 0], 14: [2000, 300, 0]}, datetime(2027, 1, 1, 15, 30))
+        html = daily.chart(bars)
+        self.assertEqual(html.count("class='col'"), 16)  # midnight up to the hour it is now
+        self.assertIn("14:00 to 15:00", html)
+        self.assertIn(">2.3k</span>", html)
+        self.assertIn("Tokens per hour", page.render("today", "daily"))
+        self.assertIn("Tokens per day", page.render("7", "daily"))
 
     def test_prices(self):
         self.assertAlmostEqual(cost("claude-sonnet-5-5", REPLY["message"]["usage"]), 0.007)

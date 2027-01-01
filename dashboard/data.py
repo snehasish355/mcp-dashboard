@@ -31,6 +31,7 @@ class PageData:
     avoided: int
     days: dict           # day -> [Claude tokens, local tokens, avoided]
     tools: dict          # (server, tool, model) -> [calls, tokens in, tokens out, avoided]
+    hours: dict          # hour of today -> [Claude tokens, local tokens, avoided]
 
     @property
     def project(self) -> bool:
@@ -87,11 +88,19 @@ def collect(period: str, message: str = "") -> PageData:
 
     tools: dict = defaultdict(lambda: [0, 0, 0, 0])
     days: dict = defaultdict(lambda: [0, 0, 0])
-    for day, server, tool, model, prompt, output, saved in local:
+    hours: dict = defaultdict(lambda: [0, 0, 0])
+    today = date.today()
+    for day, server, tool, model, prompt, output, saved, hour in local:
+        if day == today:
+            hours[hour][1] += prompt + output
+            hours[hour][2] += saved
         for i, value in enumerate((1, prompt, output, saved)):
             tools[(server, tool, model)][i] += value
         days[day][1] += prompt + output
         days[day][2] += saved
+    for day, _, usage in replies:
+        if day == today:
+            hours[usage.get("hour", 0)][0] += sum(int(usage.get(field) or 0) for field, _ in CLAUDE_FIELDS)
     for day, v in claude.items():
         days[day][0] += sum(v.values())
 
@@ -99,5 +108,5 @@ def collect(period: str, message: str = "") -> PageData:
         period=period, message=message, replies=replies, big=big,
         claude_total=claude_total, claude_all=sum(claude_total.values()),
         local=local, local_all=sum(r[4] + r[5] for r in local), avoided=sum(r[6] for r in local),
-        days=dict(days), tools=dict(tools),
+        days=dict(days), tools=dict(tools), hours=dict(hours),
     )

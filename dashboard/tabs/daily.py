@@ -1,9 +1,9 @@
-"""Daily tab: a stacked bar per day, and a table by day."""
+"""Daily tab: a stacked bar per day and a table by day. Today is shown hour by hour."""
 
 from __future__ import annotations
 
 import math
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from ..data import PageData, since
 from ..ui import NOTHING, section, table
@@ -33,18 +33,28 @@ def nice(n: int) -> int:
     return int(next(m * size for m in (1, 2, 4, 5, 10) if m * size >= n))
 
 
-def chart(days: dict, period: str = "all") -> str:
-    """One stacked bar per day: Claude tokens at the bottom, local tokens on top."""
-    recent = calendar(days, period)
-    biggest = max((v[0] + v[1] for _, v in recent), default=0)
+def daily_bars(days: dict, period: str) -> list:
+    """(label, second label, tooltip title, [Claude, local, avoided]) for each day."""
+    return [(str(day.day), f"{day:%b}" if i == 0 or day.day == 1 else "", f"{day:%a %d %b %Y}", v)
+            for i, (day, v) in enumerate(calendar(days, period))]
+
+
+def hourly(hours: dict, now: datetime) -> list:
+    """The same for each hour of today, from midnight to the hour it is now."""
+    return [(f"{hour:02}", "", f"{now:%a %d %b %Y}, {hour:02}:00 to {(hour + 1) % 24:02}:00",
+             hours.get(hour, [0, 0, 0])) for hour in range(now.hour + 1)]
+
+
+def chart(columns: list) -> str:
+    """One stacked bar per column: Claude tokens at the bottom, local tokens on top."""
+    biggest = max((v[0] + v[1] for *_, v in columns), default=0)
     if not biggest:
         return NOTHING
     top = nice(biggest)
     bars = ""
-    for i, (day, (claude, local, _)) in enumerate(recent):
+    for name, under, title, (claude, local, _) in columns:
         total = claude + local
-        tip = (f"{day:%a %d %b %Y}&#10;Claude: {claude:,}&#10;Local: {local:,}"
-               f"&#10;Total: {total:,}")
+        tip = f"{title}&#10;Claude: {claude:,}&#10;Local: {local:,}&#10;Total: {total:,}"
         segments = ""
         for kind, value in (("local", local), ("claude", claude)):  # drawn top to bottom
             if value:
@@ -54,10 +64,10 @@ def chart(days: dict, period: str = "all") -> str:
         label = ""
         if total:
             label = f"<span class='total' style='bottom:calc({total / top * 100:.2f}% + 6px)'>{compact(total)}</span>"
-        month = f"<br>{day:%b}" if i == 0 or day.day == 1 else ""
+        second = f"<br>{under}" if under else ""
         bars += (
             f"<div class='col' tabindex='0' data-tip='{tip}' aria-label='{tip}'>"
-            f"<div class='stack'>{label}{segments}</div><div class='day'>{day.day}{month}</div></div>"
+            f"<div class='stack'>{label}{segments}</div><div class='day'>{name}{second}</div></div>"
         )
     return (
         "<div class='legend'><span><i class='dot claude'></i>Claude</span>"
@@ -70,8 +80,16 @@ def chart(days: dict, period: str = "all") -> str:
 
 
 def render(d: PageData) -> str:
-    by_day = [[day.isoformat(), v[0], v[1], v[0] + v[1], v[2]] for day, v in sorted(d.days.items(), reverse=True)]
-    if by_day:
-        by_day.append(["Total", d.claude_all, d.local_all, d.claude_all + d.local_all, d.avoided])
-    return (section("Tokens per day", chart(d.days, d.period), "daily")
-            + section("By day", table(["Day", "Claude used", "Local used", "Total", "Avoided (est.)"], by_day)))
+    by_hour = d.period == "today"
+    if by_hour:
+        unit, columns = "hour", hourly(d.hours, datetime.now())
+        rows = [(f"{hour:02}:00", v) for hour, v in sorted(d.hours.items(), reverse=True)]
+    else:
+        unit, columns = "day", daily_bars(d.days, d.period)
+        rows = [(day.isoformat(), v) for day, v in sorted(d.days.items(), reverse=True)]
+    body = [[label, v[0], v[1], v[0] + v[1], v[2]] for label, v in rows]
+    if body:
+        body.append(["Total", d.claude_all, d.local_all, d.claude_all + d.local_all, d.avoided])
+    note = "<p class='muted'>Each bar is one hour, on a 24-hour clock.</p>" if by_hour else ""
+    return (section(f"Tokens per {unit}", chart(columns) + note, "daily")
+            + section(f"By {unit}", table([unit.title(), "Claude used", "Local used", "Total", "Avoided (est.)"], body)))
