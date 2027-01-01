@@ -27,6 +27,7 @@ atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 os.environ["MCP_DASHBOARD_DATA"] = str(TMP / "data")
 os.environ["CLAUDE_PROJECTS_DIR"] = str(TMP / "transcripts")
 os.environ["MCP_DASHBOARD_AUTOSTART"] = "0"
+os.environ["MCP_DASHBOARD_PRICE_UPDATE"] = "0"  # no internet, and the real file stays as it is
 
 (TMP / "transcripts" / "demo").mkdir(parents=True)
 REPLY = {"type": "assistant", "timestamp": "2026-12-01T10:00:00Z", "message": {
@@ -38,7 +39,7 @@ REPLY = {"type": "assistant", "timestamp": "2026-12-01T10:00:00Z", "message": {
 
 from common import pause, paths, usage  # noqa: E402
 from common.tools import ToolError, make_tool  # noqa: E402
-from dashboard import app, mcp_admin, notion_pages, page, ui  # noqa: E402
+from dashboard import app, mcp_admin, model_prices, notion_pages, page, ui  # noqa: E402
 from dashboard.claude_usage import cost  # noqa: E402
 from dashboard.local_usage import local_rows  # noqa: E402
 from dashboard.tabs import TABS, mcp_servers  # noqa: E402
@@ -211,6 +212,55 @@ class Dashboard(unittest.TestCase):
         other = {"command": "npx", "args": ["some-package"], "url": ""}
         self.assertTrue(mcp_admin.is_ours(ours))
         self.assertFalse(mcp_admin.is_ours(other))
+
+
+PRICE_PAGE = """
+| Model | Base input tokens | 5m cache writes | 1h cache writes | Cache hits and refreshes | Output tokens |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Claude Sonnet 9 | $2 / MTok | $2.50 / MTok | $4 / MTok | $0.10 / MTok<sup>2</sup> | $10 / MTok |
+| Claude Mythos 9.1 ([limited](https://example.com)) | $8 / MTok | $10 / MTok | $16 / MTok | $0.20 / MTok | $40 / MTok |
+| Claude Haiku 9 (for prompts up to 100,000 tokens) | $0.10 / MTok | $0.125 / MTok | $0.20 / MTok | $0.01 / MTok | $0.50 / MTok |
+| Claude Haiku 9 (for prompts over 100,000 tokens) | $0.50 / MTok | $0.625 / MTok | $1 / MTok | $0.05 / MTok | $2.50 / MTok |
+
+| Model | Batch input | Batch output |
+| Claude Sonnet 9 | $1 / MTok | $5 / MTok |
+"""
+
+
+class Prices(unittest.TestCase):
+    def setUp(self):
+        self.file = TMP / "models.properties"
+        self.file.write_text("claude-old-1 = Old 1, 1, 2, 0.1, 1.25, 2\n", encoding="utf-8")
+        # load() adds to these, so each test gets its own
+        for p in (mock.patch.object(model_prices, "FILE", self.file),
+                  mock.patch.dict(model_prices.PRICES), mock.patch.dict(model_prices.LONG_PRICES),
+                  mock.patch.dict(model_prices.MODEL_NAMES), mock.patch.dict(model_prices._state)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_new_models_and_prices_are_added_and_old_ones_kept(self):
+        with mock.patch.object(model_prices, "fetch", return_value=PRICE_PAGE):
+            model_prices.update()
+        self.assertEqual(model_prices.PRICES["claude-sonnet-9"], (2, 10, 0.1, 2.5, 4))
+        self.assertEqual(model_prices.LONG_PRICES["claude-haiku-9"], (100000, (0.5, 2.5, 0.05, 0.625, 1)))
+        self.assertEqual(model_prices.name("claude-mythos-9-1"), "Mythos 9.1")
+        self.assertIn("claude-old-1 = Old 1", self.file.read_text(encoding="utf-8"))
+        self.assertEqual(model_prices.newest("sonnet"), "claude-sonnet-9")
+
+    def test_a_changed_page_leaves_the_file_alone(self):
+        before = self.file.read_bytes()
+        with mock.patch.object(model_prices, "fetch", return_value="<html>moved</html>"):
+            model_prices.update()
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertIn("did not work", self.status_with_updates_on())
+
+    def status_with_updates_on(self):
+        with mock.patch.dict(os.environ, {"MCP_DASHBOARD_PRICE_UPDATE": "1"}):
+            return model_prices.status()
+
+    def test_a_model_not_listed_yet_still_gets_a_name(self):
+        self.assertEqual(model_prices.name("claude-sonnet-12-3"), "Sonnet 12.3")
+        self.assertEqual(model_prices.name("something-else"), "something-else")
 
 
 class Server(unittest.TestCase):

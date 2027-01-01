@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .. import model_prices
 from ..data import PageData
 from ..ui import section, table
 
@@ -23,4 +24,4 @@ ABOUT = [
 
 
 def render(d: PageData) -> str:
-    return section("What these numbers mean", table(["Term", "Meaning"], ABOUT), "about")
+    return section("What these numbers mean", table(["Term", "Meaning"], ABOUT + [["Prices", model_prices.status()]]), "about")

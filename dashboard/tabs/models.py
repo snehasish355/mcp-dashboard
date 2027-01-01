@@ -5,8 +5,9 @@ from __future__ import annotations
 import html
 from collections import defaultdict
 
-from ..claude_usage import CLAUDE_FIELDS, MODEL_NAMES, PRICES, cost
+from ..claude_usage import CLAUDE_FIELDS, cost
 from ..data import PageData
+from ..model_prices import PRICES, name as model_name
 from ..ui import NOTHING, section, share, table
 
 
@@ -26,14 +27,14 @@ def by_model(replies: list) -> str:
         return NOTHING
     overview = table(
         ["Model", "Share of tokens", "Total tokens", "Replies", "Cost at API price"],
-        [[MODEL_NAMES.get(n, n), share(total[n], everything), total[n], models[n]["replies"],
+        [[model_name(n), share(total[n], everything), total[n], models[n]["replies"],
           f"${models[n]['cost']:,.2f}" if n in PRICES else "-"] for n in order],
     )
     detail = table(
         ["Model", *[label for _, label in CLAUDE_FIELDS]],
-        [[MODEL_NAMES.get(n, n), *[models[n][f] for f, _ in CLAUDE_FIELDS]] for n in order],
+        [[model_name(n), *[models[n][f] for f, _ in CLAUDE_FIELDS]] for n in order],
     )
-    top = MODEL_NAMES.get(order[0], order[0])
+    top = model_name(order[0])
     return (f"<p>Most used: <b>{html.escape(top)}</b></p>{overview}"
             f"<h3>Tokens by kind, for each model</h3>{detail}")
 

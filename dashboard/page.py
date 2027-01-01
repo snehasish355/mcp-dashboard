@@ -6,8 +6,10 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
-from .claude_usage import PRICES, cost
+from . import model_prices
+from .claude_usage import cost
 from .data import RANGES, PageData, collect, since, subscribed_on
+from .model_prices import PRICES
 from .tabs import BY_KEY, TABS
 from .tabs.daily import calendar
 from .ui import icon, kpi, short, sparkline
@@ -34,7 +36,7 @@ def cards(d: PageData) -> str:
     dollars = sum(cost(m, u) for m, u in priced)
     calls = len(d.local)
     # say so when a model has no price, or the total looks complete while it is not
-    unpriced = sorted({m for _, m, _ in d.replies if m not in PRICES})
+    unpriced = sorted({model_prices.name(m) for _, m, _ in d.replies if m not in PRICES})
     cost_note = (f"Leaves out {', '.join(unpriced)}: no price set" if unpriced
                  else "Not billed with a Claude subscription")
     return (
@@ -76,7 +78,9 @@ def render(period: str, tab: str = "daily", message: str = "") -> str:
     if period not in labels:
         period = "all"
     current = BY_KEY.get(tab, TABS[0])
+    model_prices.load()
     d = collect(period, message)
+    model_prices.refresh_if_due({m for _, m, _ in d.replies})
 
     ranges = "".join(
         f"<a href='/?range={key}&tab={current.key}' class='{'on' if key == period else ''}'>{label}</a>"

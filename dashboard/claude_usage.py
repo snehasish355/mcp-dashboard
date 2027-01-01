@@ -1,4 +1,4 @@
-"""Claude's side: token use read from Claude Code's transcripts on this PC, and prices."""
+"""Claude's side: token use read from Claude Code's transcripts on this PC, and its cost."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ import re
 import threading
 from datetime import datetime
 from pathlib import Path
+
+from .model_prices import LONG_PRICES, PRICES
 
 TRANSCRIPTS = Path(os.environ.get("CLAUDE_PROJECTS_DIR", Path.home() / ".claude" / "projects"))
 CHARS_PER_TOKEN = 4
@@ -19,25 +21,6 @@ CLAUDE_FIELDS = [
     ("cache_read_input_tokens", "Cache read"),
 ]
 
-# API list prices in US$ per million tokens: (input, output, cache read). Checked Dec 2026.
-# Cache writes cost 1.25x input (5 minute cache) or 2x input (1 hour cache).
-PRICES = {
-    "claude-fable-5-2": (8.00, 40.00, 0.20),
-    "claude-opus-5-6": (4.00, 20.00, 0.20),
-    "claude-opus-5-5": (4.00, 20.00, 0.20),
-    "claude-sonnet-5-6": (2.00, 10.00, 0.10),
-    "claude-sonnet-5-5": (2.00, 10.00, 0.10),
-    "claude-haiku-5-5": (0.10, 0.50, 0.01),  # cache read assumed to be a tenth of input
-}
-MODEL_NAMES = {
-    "claude-fable-5-2": "Fable 5.2",
-    "claude-opus-5-6": "Opus 5.6",
-    "claude-opus-5-5": "Opus 5.5",
-    "claude-sonnet-5-6": "Sonnet 5.6",
-    "claude-sonnet-5-5": "Sonnet 5.5",
-    "claude-haiku-5-5": "Haiku 5.5",
-}
-HAIKU_LONG_PROMPT = 100_000  # Haiku costs 5x more for prompts longer than this
 BIG_OUTPUT_CHARS = 8_000     # a file or command output this big could have gone to the local model
 LOCAL_REPLY_CHARS = 1_200    # typical size of the local model's answer
 
@@ -114,13 +97,14 @@ def read_claude() -> tuple[list, list]:
 
 def cost(model: str, usage: dict) -> float:
     """What this reply would cost in US$ at API list price for the given model."""
-    price_in, price_out, price_read = PRICES[model]
     total_in = int(usage.get("input_tokens") or 0)
     write = int(usage.get("cache_creation_input_tokens") or 0)
     read = int(usage.get("cache_read_input_tokens") or 0)
     output = int(usage.get("output_tokens") or 0)
     write_1h = int((usage.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0)
-    factor = 5 if "haiku" in model and total_in + write + read > HAIKU_LONG_PROMPT else 1
-    total = (total_in * price_in + (write - write_1h) * price_in * 1.25 + write_1h * price_in * 2
-             + read * price_read + output * price_out)
-    return total * factor / 1_000_000
+    prices = PRICES[model]
+    if model in LONG_PRICES and total_in + write + read > LONG_PRICES[model][0]:
+        prices = LONG_PRICES[model][1]
+    price_in, price_out, price_read, price_5m, price_1h = prices
+    return (total_in * price_in + (write - write_1h) * price_5m + write_1h * price_1h
+            + read * price_read + output * price_out) / 1_000_000

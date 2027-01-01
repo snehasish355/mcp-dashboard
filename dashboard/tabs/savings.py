@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from datetime import date
 
-from ..claude_usage import BIG_OUTPUT_CHARS, CHARS_PER_TOKEN, LOCAL_REPLY_CHARS, PRICES, cost
+from ..claude_usage import BIG_OUTPUT_CHARS, CHARS_PER_TOKEN, LOCAL_REPLY_CHARS, cost
 from ..data import PageData
+from ..model_prices import PRICES, name, newest
 from ..ui import NOTHING, bar, section, short, table, tile
 
-CHEAPER = [("claude-sonnet-5-6", "Sonnet 5.6"), ("claude-haiku-5-5", "Haiku 5.5")]
+CHEAPER = ("sonnet", "haiku")  # compared with the newest priced model of each
 
 
 def savings(d: PageData) -> str:
@@ -22,22 +23,26 @@ def savings(d: PageData) -> str:
 
     actual = sum(cost(m, u) for _, m, u in priced)
     options = [("What you actually used", actual)]
-    for target, label in CHEAPER:
-        # only move work down to a cheaper model, never up
-        options.append((f"Nothing dearer than {label}",
-                        sum(min(cost(m, u), cost(target, u)) for _, m, u in priced)))
+    saved_with = {}
+    for family in CHEAPER:
+        target = newest(family)
+        if target:
+            # only move work down to a cheaper model, never up
+            value = sum(min(cost(m, u), cost(target, u)) for _, m, u in priced)
+            options.append((f"Nothing dearer than {name(target)}", value))
+            saved_with[family] = actual - value
 
     tokens, dollars = 0, 0.0
     for _, model, chars in d.big:
         saved = max(chars - LOCAL_REPLY_CHARS, 0) // CHARS_PER_TOKEN
         tokens += saved
         if model in PRICES:
-            dollars += saved * PRICES[model][0] * 1.25 / 1_000_000
+            dollars += saved * PRICES[model][3] / 1_000_000
 
     def note(value: float) -> str:
         return f"about ${value * month:,.2f} per 30 days" if project else "today only"
 
-    sonnet, haiku = actual - options[1][1], actual - options[2][1]
+    sonnet, haiku = saved_with.get("sonnet", 0), saved_with.get("haiku", 0)
     tiles = (
         tile("Use Sonnet instead of Opus", f"${sonnet:,.2f}", note(sonnet), "claude")
         + tile("Use Haiku for everything", f"${haiku:,.2f}", note(haiku) + ", best case", "claude")

@@ -155,6 +155,16 @@ All are optional Windows environment variables. Restart Claude after changing on
 | `CLAUDE_SUBSCRIPTION_DATE` | recorded by Claude Code | The day your subscription began (`YYYY-MM-DD`), for the **Since renewal** range |
 | `MCP_DASHBOARD_DATA` | `data` in the project | Where usage numbers, indexes and logs are kept |
 | `CLAUDE_PROJECTS_DIR` | `%USERPROFILE%\.claude\projects` | Where Claude Code's records are read from |
+| `MCP_DASHBOARD_PRICE_UPDATE` | `1` | Set to `0` so model prices are not updated from the internet |
+
+### Model names and prices
+
+They are in [dashboard/models.properties](dashboard/models.properties), one line per model.
+The dashboard updates that file from
+[Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing) once a day,
+and within the hour when it sees a model with no price, so a new model needs no code change.
+This is the dashboard's only request to the internet, and it sends nothing about you. The
+**About** tab says when it last worked.
 
 ## Tests
 
@@ -219,9 +229,8 @@ shows up on the dashboard by itself, with a working Pause button and its own usa
 
 - `mcp` is pinned below 2.0 because 2.x renamed `FastMCP`.
 - Costs use list prices per million tokens, so check them against your plan.
-- A new Claude model needs a line in `PRICES` and `MODEL_NAMES` in
-  [dashboard/claude_usage.py](dashboard/claude_usage.py). Until then the cost card names it as
-  left out.
+- Until a new model is on the pricing page, the cost card names it as left out. A price change
+  applies to past days too, because costs are worked out when the page is drawn.
 
 ## License
 
